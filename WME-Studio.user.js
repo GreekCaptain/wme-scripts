@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WME Studio
 // @namespace    https://www.waze.com/editor
-// @version      4.3.9
+// @version      4.3.10
 // @description  Waze Map Editor redesign with customizable floating compact-mode islands, Light, Dark and Full Black themes, custom accents, add-on styling and map display controls.
 // @author       GreekCaptain
 // @license      MIT
@@ -433,7 +433,7 @@ const wmeStudioMain = () => {
     }
   };
 
-  const USERSCRIPT_VERSION = '4.3.9';
+  const USERSCRIPT_VERSION = '4.3.10';
   const STUDIO_BETA = typeof WME_STUDIO_BETA === 'object' && WME_STUDIO_BETA ? WME_STUDIO_BETA : null;
   const STUDIO_BETA_LABEL = STUDIO_BETA || (() => { try { const version = String(GM_info?.script?.version || ''), build = /-beta\.(\d+)$/.exec(version); return build ? { serial: Number(build[1]), version } : null; } catch (_) { return null; } })();
   const STUDIO_VERIFY_LINK = (() => {
@@ -6752,7 +6752,7 @@ html[data-wme-studio-chat="on"] div:has(> [data-testid="conversation-list"]) + d
       fillName(item,'edit');
     }
     function replyField(panel) {
-      return panel?.querySelector('wz-textarea.new-comment-text') || panel?.querySelector('.new-comment-form textarea');
+      return panel?.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]') || panel?.querySelector('.new-comment-form textarea');
     }
     function replyValue(panel) { const field=replyField(panel); return String(field?.value ?? field?.shadowRoot?.querySelector('textarea')?.value ?? ''); }
     function snapshot(panel,name,look) {
@@ -7888,7 +7888,9 @@ html[data-wme-studio-chat="on"] div:has(> [data-testid="conversation-list"]) + d
     }
 
     function fillReply(panel, text) {
-      const field = panel.querySelector('wz-textarea.new-comment-text') || panel.querySelector('.new-comment-form textarea');
+      // 4.3.10: WME's newer request window draws the reply box without the classes it used to have, so the box is also
+      // found as the request's last text box. Without it the reply was picked, the list closed and nothing went in.
+      const field = panel.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]') || panel.querySelector('.new-comment-form textarea') || [...panel.querySelectorAll('wz-textarea, textarea')].pop();
       if (!field) return;
       field.value = text;
       const inner = field.localName === 'textarea' ? field : field.shadowRoot?.querySelector('textarea');
@@ -8823,7 +8825,7 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
     }
 
     function replyText(panel) {
-      const field = panel?.querySelector('wz-textarea.new-comment-text') || panel?.querySelector('.new-comment-form textarea');
+      const field = panel?.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]') || panel?.querySelector('.new-comment-form textarea') || [...(panel?.querySelectorAll('wz-textarea, textarea') || [])].pop();
       return String(field?.value ?? field?.shadowRoot?.querySelector('textarea')?.value ?? '');
     }
     const GREETINGS = { en: ['Good morning', 'Good afternoon', 'Good evening'], el: ['Καλημέρα', 'Καλό απόγευμα', 'Καλησπέρα'], es: ['Buenos días', 'Buenas tardes', 'Buenas noches'],
@@ -8943,15 +8945,15 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
       item.uses = (item.uses || 0) + 1; item.lastUsed = Date.now(); save(); notifyManagers();
       logUse(id, chars || item.text.length, lang);
     }
-    const typedAt = new WeakMap(), REPLY_BOX = 'wz-textarea.new-comment-text, .new-comment-form textarea';
+    const typedAt = new WeakMap(), REPLY_BOX = 'wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"], .new-comment-form textarea, .conversation textarea';
     document.addEventListener('input', event => {
       if (!event.isTrusted) return;
       const box = event.composedPath().find(node => node?.matches?.(REPLY_BOX));
-      if (box) typedAt.set(box.closest?.('wz-textarea.new-comment-text') || box, performance.now());
+      if (box) typedAt.set(box.closest?.('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]') || box, performance.now());
     }, true);
     const lastQuick = new Map();
     const pickKey = panel => { try { return String(caseFile.facts(panel)?.id || '') || panel; } catch (_) { return panel; } };
-    const replyBox = panel => panel.querySelector('wz-textarea.new-comment-text') || panel.querySelector('.new-comment-form textarea');
+    const replyBox = panel => panel.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]') || panel.querySelector('.new-comment-form textarea') || [...panel.querySelectorAll('wz-textarea, textarea')].pop();
     function lastPick(panel) {
       const previous = lastQuick.get(pickKey(panel)); if (!previous) return null;
       const box = replyBox(panel), typedSince = one => (typedAt.get(one) || 0) > previous.at;
@@ -9870,7 +9872,7 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
       alignButtons(bar); fadeButtons(bar);
     }
     function alignButtons(bar) {
-      const form = bar.nextElementSibling, field = form?.querySelector('wz-textarea.new-comment-text, textarea');
+      const form = bar.nextElementSibling, field = form?.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"], textarea');
       if (!field?.offsetWidth) return;
       const zoom = bar.currentCSSZoom || 1, row = bar.getBoundingClientRect(), box = field.getBoundingClientRect(), end = [...form.querySelectorAll('wz-button, button')].reduce((most, node) => Math.max(most, node.offsetWidth ? node.getBoundingClientRect().right : 0), box.right);
       const left = `${Math.max(0, Math.round((box.left - row.left) / zoom))}px`, right = `${Math.max(0, Math.round((row.right - Math.min(row.right, end)) / zoom))}px`;
@@ -10061,7 +10063,7 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
       if (box.scrollTop !== boxTop) box.scrollTop = boxTop;
     }
     function watchReply(state) {
-      const field = requestPanel(state)?.querySelector('wz-textarea.new-comment-text');
+      const field = requestPanel(state)?.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]');
       if (field === state.reply) return;
       state.replyWatch?.disconnect(); state.reply = field;
       if (!field || typeof ResizeObserver !== 'function') return;
@@ -10252,7 +10254,7 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
     const svg = path => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
     const ICON = { sign: '<path d="M3 17c3-4 5-9 7-9s-1 9 1 9 3-4 4-4 1 3 2 3 2-1 4-2"/><path d="M3 21h18"/>', translate: '<path d="M4 5h9M8.5 3v2M6 5c.7 3.3 2.8 6 6 7.5M11 5c-.8 3.6-3.4 6.6-7 8"/><path d="m12.5 21 4-10 4 10M14 17.5h5"/>', next: '<path d="M5 12h11M12 7l5 5-5 5M20 6v12"/>', undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>' };
     GM_addStyle(studioPart('p430L10828'));
-    const field = panel => panel?.querySelector('wz-textarea.new-comment-text') || panel?.querySelector('.new-comment-form textarea');
+    const field = panel => panel?.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]') || panel?.querySelector('.new-comment-form textarea');
     const replyValue = panel => { const one = field(panel); return String(one?.value ?? one?.shadowRoot?.querySelector('textarea')?.value ?? ''); };
     const commentCount = panel => panel.querySelectorAll('.conversation-view .comment-list > :is(.comment, wz-list-item)').length;
     const isUpdate = panel => panel?.matches?.('.problem-edit') && !!panel.closest('#ISSUE_WINDOW_UPDATE_REQUEST') && !panel.closest('#wme-studio-compact-layout-editor');
@@ -10386,7 +10388,7 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
       if (!state) {
         state = { panel, bar: null, mine: null, busy: false, sending: false, target: null, frame: 0 };
         build(state); states.set(panel, state);
-        panel.addEventListener('input', event => { if (state.mine != null && event.composedPath().some(node => node?.matches?.('wz-textarea.new-comment-text, .new-comment-form textarea')) && !replyValue(panel).trim()) state.mine = null; paint(state); });
+        panel.addEventListener('input', event => { if (state.mine != null && event.composedPath().some(node => node?.matches?.('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"], .new-comment-form textarea, .conversation textarea')) && !replyValue(panel).trim()) state.mine = null; paint(state); });
         panel.addEventListener('click', event => { const control = requestMinimizer.sendButton(panel); if (control && event.composedPath().includes(control)) { state.mine = null; setTimeout(() => { if (panel.isConnected) paint(state); }, 400); } }, true);
         state.observer = new MutationObserver(records => {
           if (records.every(record => state.bar.contains(record.target) || [...record.addedNodes, ...record.removedNodes].every(node => node === state.bar))) return;
@@ -10405,7 +10407,7 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
       if (!settings.enabled || event.defaultPrevented || event.isComposing || event.repeat) return;
       const path = event.composedPath(), panel = path.find(node => node?.matches?.('.problem-edit'));
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-        if (!isUpdate(panel) || !path.some(node => node?.matches?.('wz-textarea.new-comment-text, .new-comment-form textarea'))) return;
+        if (!isUpdate(panel) || !path.some(node => node?.matches?.('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"], .new-comment-form textarea, .conversation textarea'))) return;
         event.preventDefault(); event.stopImmediatePropagation();
         if (event.shiftKey) sendAndNext(panel); else send(panel);
         return;
@@ -10438,7 +10440,7 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
     const ICON = { plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>' };
     const svg = path => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
     const isUpdate = panel => panel?.matches?.('.problem-edit') && !!panel.closest(WINDOW) && !panel.closest('#wme-studio-compact-layout-editor');
-    const fieldOf = panel => panel?.querySelector('wz-textarea.new-comment-text') || panel?.querySelector('.new-comment-form textarea');
+    const fieldOf = panel => panel?.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]') || panel?.querySelector('.new-comment-form textarea');
     const textareaOf = panel => { const field = fieldOf(panel); return field?.localName === 'textarea' ? field : field?.shadowRoot?.querySelector('textarea') || null; };
     function setReply(panel, text, caret) {
       const field = fieldOf(panel), inner = textareaOf(panel);
@@ -13151,7 +13153,7 @@ html[data-wme-studio-layout-editing="on"] :is(.ws-quick-replies,.ws-reply-detail
   const closeAfterReply = (() => {
     const PANEL = '.problem-edit, .place-update-edit';
     let pending = null;
-    const fieldOf = panel => panel?.querySelector('wz-textarea.new-comment-text') || panel?.querySelector('.new-comment-form textarea');
+    const fieldOf = panel => panel?.querySelector('wz-textarea.new-comment-text, .new-comment-form wz-textarea, .conversation wz-textarea, wz-textarea[class*="omment"]') || panel?.querySelector('.new-comment-form textarea');
     const textOf = panel => { const field = fieldOf(panel); return String(field?.value ?? field?.shadowRoot?.querySelector('textarea')?.value ?? ''); };
     const countOf = panel => panel.querySelectorAll('.comment-list > *, [data-wme-studio-comment-list] > *').length;
     const closeOf = panel => {
